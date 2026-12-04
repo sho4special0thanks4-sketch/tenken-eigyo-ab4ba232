@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>点検報告書</title>
+<style>
+:root{--line:#1f5a2a;--navy:#2e7d32;--purple:#2e7d32}
+*{box-sizing:border-box}
+html{background:#dfe5d6}
+body{margin:0;font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;color:#111;font-size:13px;line-height:1.5}
+[hidden]{display:none !important}
+
+/* ---- ツールバー（画面のみ） ---- */
+.toolbar{position:sticky;top:0;z-index:20;background:#1f4d27;color:#fff;padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar b{margin-right:8px}
+.toolbar button{font:inherit;font-size:13px;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;background:#2e7d32;color:#fff}
+.toolbar button.sub{background:#5c7a3a}
+.toolbar .note{font-size:12px;opacity:.85;margin-left:auto}
+#saveState,#pageInfo{font-size:12px;opacity:.9}
+
+/* ---- A4用紙（画面でも印刷でも同じ1枚） ---- */
+.sheet{position:relative;width:210mm;height:297mm;margin:14px auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:9mm 10mm 14mm;display:flex;flex-direction:column;overflow:hidden}
+.phead{flex:none}
+.pbody{flex:1;min-height:0;position:relative;overflow:hidden}
+.pno{position:absolute;left:0;right:0;bottom:6mm;text-align:center;font-size:10px}
+.pbody>.blk:first-child{margin-top:0}
+.blk{margin-top:2mm}
+
+[contenteditable]{outline:none;white-space:pre-wrap;word-break:break-all}
+[contenteditable]:hover{background:#fffbe0}
+[contenteditable]:focus{background:#fff6b8}
+@media screen{[contenteditable]:empty::before{content:attr(data-ph);color:#b0b0b0}}
+
+.wordmark{font-weight:800;color:#2e7d32;font-size:16px;letter-spacing:.04em}
+.bar{height:14px;background:linear-gradient(90deg,#2e7d32 0%,#7cb342 45%,#f4d03f 80%,#fff 100%);margin:3px 0 0}
+
+.rtitle{font-size:24px;font-weight:700;text-align:center;margin:3mm 0;letter-spacing:.3em}
+table.info{width:100%;border-collapse:collapse;font-size:12px}
+table.info td{border:2px solid var(--line);padding:3px 6px;height:8mm}
+table.info td.k{width:16%;text-align:center;background:#fff3b0}
+
+.band{position:relative;color:#fff;border-bottom:3px solid #f4d03f;text-align:center;font-weight:700;font-size:14px;padding:3px 0;margin-top:3mm;background:var(--navy)}
+.band>div[contenteditable]{min-height:1.4em;padding:0 30%}
+.band>div[contenteditable]:hover,.band>div[contenteditable]:focus{color:#111}
+.band .sec-tools{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;gap:4px}
+
+.entry{display:flex;gap:4mm;position:relative}
+.photo{position:relative;background:#f4f8ec;border:1px solid #a9c28f;overflow:hidden;display:block}
+.entry .photo{flex:0 0 54%;aspect-ratio:1.34}
+.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.photo .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:#6b7f5a;cursor:pointer;padding:6px}
+.photo .cam{display:none;position:absolute;left:6px;bottom:6px;z-index:3;border:0;border-radius:8px;background:#2e7d32;color:#fff;font:inherit;font-size:15px;min-height:40px;padding:6px 14px;cursor:pointer}
+@media screen and (pointer:coarse){.photo .cam{display:block}}
+.photo input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.photo.has .ph{display:none}
+.photo .rm{position:absolute;right:4px;top:4px;z-index:2;border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;display:none;line-height:22px;padding:0}
+.photo.has .rm{display:block}
+.photo.has{cursor:pointer}
+.photo.drag{outline:3px dashed #2e7d32}
+table.dg{flex:1;border-collapse:collapse;font-size:11.5px;align-self:stretch}
+table.dg td{border:2px solid var(--line);padding:2px 4px;vertical-align:top}
+table.dg td.k{width:21%;text-align:center;vertical-align:middle;font-size:12px}
+table.dg tr.r0{height:11mm}
+table.dg tr.r1{height:22mm}
+table.dg tr.r2{height:34mm}
+.entry .sec-tools{position:absolute;left:4px;top:4px;z-index:3}
+.mini{font:inherit;font-size:12px;border:1px solid #9aa4bb;background:#fff;color:#223;border-radius:5px;padding:2px 8px;cursor:pointer}
+.mini.del{border-color:#d49a9a;color:#a33}
+
+.other{display:flex;border:2px solid var(--line);min-height:26mm}
+.other .lab{width:16%;background:#fff3b0;border-right:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;padding:2px}
+.other .body{flex:1;padding:3px 6px;min-height:26mm}
+.tanto{text-align:center;font-size:11.5px;margin-top:3mm}
+
+
+/* ---- 定型文プルダウン（画面のみ） ---- */
+#tmplBtn{position:fixed;z-index:30;display:none;border:1px solid #2e7d32;background:#fff;color:#2e7d32;border-radius:6px;font:inherit;font-size:12px;line-height:1;padding:5px 8px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#tmplMenu{position:fixed;z-index:31;display:none;background:#fff;border:1px solid #2e7d32;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.35);max-height:70vh;overflow:auto;width:min(92vw,440px)}
+#tmplMenu .ttl{padding:6px 12px;font-size:12px;background:#eef6e6;color:#2e7d32;font-weight:700}
+#tmplMenu button{display:block;width:100%;text-align:left;border:0;border-top:1px solid #e1ecd5;background:#fff;font:inherit;font-size:14px;line-height:1.45;padding:10px 12px;cursor:pointer}
+#tmplMenu button:hover{background:#fff6b8}
+#tmplMenu button.clr{color:#a33}
+@media screen and (pointer:coarse){#tmplBtn{font-size:15px;padding:9px 12px}#tmplMenu button{font-size:16px;padding:13px 14px}}
+@media print{#tmplBtn,#tmplMenu{display:none !important}}
+/* ---- お客様情報パネル・ひな形メニュー（画面のみ） ---- */
+#infobar{max-width:794px;margin:10px auto 0;background:#fff;border:2px solid #2e7d32;border-radius:10px;padding:8px 12px}
+#infobar summary{cursor:pointer;font-weight:700;color:#2e7d32;font-size:14px;padding:4px 0}
+#infobar .ibgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px;margin-top:6px}
+#infobar label{display:flex;flex-direction:column;font-size:12px;color:#445;gap:2px}
+#infobar input{font:inherit;font-size:16px;padding:7px 8px;border:1px solid #9aa4bb;border-radius:6px;background:#fffbe0;min-height:40px;color:#111}
+#ibHint{font-size:13px;color:#2e7d32;margin-top:6px}
+#ibHint:empty{display:none}
+.ibnote{background:#eef1fb;border-radius:6px;padding:6px 10px;margin:4px 0 6px;font-size:13px;color:#223;line-height:1.7}
+.ibnote button{font:inherit;font-size:13px;margin-left:8px;border:1px solid #2e7d32;background:#fff;color:#2e7d32;border-radius:6px;padding:4px 10px;cursor:pointer}
+#secMenu{position:fixed;z-index:35;display:none;background:#fff;border:1px solid #2e7d32;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.35);max-height:70vh;overflow:auto;width:min(92vw,340px)}
+#secMenu .ttl{padding:6px 12px;font-size:12px;background:#eef1fb;color:#2e7d32;font-weight:700}
+#secMenu button{display:block;width:100%;text-align:left;border:0;border-top:1px solid #e1e5f3;background:#fff;font:inherit;font-size:15px;padding:12px 14px;cursor:pointer}
+#secMenu button:hover{background:#fff6b8}
+@media screen and (pointer:coarse){.toolbar button{min-height:46px}.mini{min-height:40px}.photo .cam{min-height:46px}#secMenu button{font-size:17px;padding:15px 14px}}
+@media print{#infobar,#secMenu{display:none !important}}
+.cap #infobar,.cap #secMenu{display:none !important}
+
+/* ---- 日付のカレンダーボタン（画面のみ） ---- */
+#dateBtn{position:fixed;z-index:30;display:none;overflow:hidden;border:1px solid #2e7d32;background:#fff;color:#2e7d32;border-radius:6px;font:inherit;font-size:12px;line-height:1;padding:5px 8px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#dateBtn input{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0}
+@media screen and (pointer:coarse){#dateBtn{font-size:15px;padding:9px 12px}}
+@media print{#dateBtn{display:none !important}}
+.cap #dateBtn{display:none !important}
+
+.cap #tmplBtn,.cap #tmplMenu{display:none !important}
+
+/* ---- iPad・タブレット対応 ---- */
+#doc{transform-origin:top center}
+@media screen and (pointer:coarse){
+  .toolbar button{min-height:42px;font-size:15px;padding:8px 14px}
+  .mini{min-height:34px;font-size:14px;padding:4px 12px}
+  .photo .rm{width:34px;height:34px;line-height:34px;font-size:18px}
+  [contenteditable]:hover{background:none}
+  .toolbar .note{display:none}
+}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.photo,.photo .ph{-webkit-touch-callout:none}
+
+
+/* PDF作成時の見た目（編集用の部品を隠す） */
+.cap .no-print,.cap .sec-tools,.cap .photo .rm,.cap .photo .ph,.cap .photo .cam{display:none !important}
+.cap .sheet{margin:0 !important;box-shadow:none !important}
+.cap [contenteditable]:hover,.cap [contenteditable]:focus{background:none !important}
+.cap [contenteditable]:empty::before{content:none !important}
+.cap .photo{border-color:#999}
+.cap .photo:not(.has){background:#fff}
+#pdfBusy{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
+
+/* ---- 印刷：画面と同じA4を1枚ずつ ---- */
+@page{size:A4;margin:0}
+@media print{
+  html,body{background:#fff}
+  .toolbar,.no-print,.sec-tools,.photo .rm{display:none !important}
+  #doc{zoom:1 !important}
+  /* iPad/iPhoneのSafariは独自の余白を足すため、印刷時だけ縮めて収める */
+  html.ios #doc{zoom:.82 !important}
+  html.ios .sheet{margin:0 auto}
+  .sheet{margin:0;box-shadow:none;height:296.5mm;break-after:page;break-inside:avoid}
+  .sheet:last-child{break-after:auto}
+  [contenteditable]:hover,[contenteditable]:focus{background:none}
+  .photo{border-color:#999}
+  .photo .ph{display:none}
+  .photo:not(.has){background:#fff}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+#histOv{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+#histOv[hidden]{display:none}
+#histOv .hbox{background:#fff;border-radius:10px;max-width:640px;width:100%;padding:14px 16px;color:#222;font-size:15px}
+#histOv .hhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#histOv .hnote{background:#eef1fb;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.7;margin-bottom:8px}
+#histOv .hrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;border-top:1px solid #ddd;padding:9px 0}
+#histOv .ht{font-weight:bold;min-width:84px}
+#histOv .hn{flex:1;min-width:120px}
+#histOv .hp{color:#555;font-size:13px}
+#histOv .hempty{padding:18px 4px;color:#555}
+#histOv .hact{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px;font-size:13px;color:#334}
+#histOv button.hdel{background:#b33;min-height:36px;padding:6px 10px;font-size:13px}
+#libOv .luse{font-size:12px;color:#445;background:#f4f6fb;border-radius:6px;padding:6px 10px;margin-bottom:8px;line-height:1.7}
+#newOv{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:10vh 10px}
+#newOv[hidden]{display:none}
+#newOv .nbox{background:#fff;border-radius:10px;max-width:560px;width:100%;padding:14px 16px;color:#222;font-size:15px}
+#newOv .lhead{margin-bottom:6px}
+#newOv .lnote{background:#eef1fb;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.7;margin-bottom:8px}
+#newOv .lact{display:flex;flex-wrap:wrap;gap:8px}
+#newOv button{font:inherit;font-size:14px;border:0;border-radius:6px;padding:10px 14px;background:#4a5a9a;color:#fff;cursor:pointer;min-height:44px}
+#newOv button.pk{background:#1f7a3a}
+#newOv button.lsub{background:#888}
+#histOv button{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 12px;background:#4a5a9a;color:#fff;cursor:pointer;min-height:40px}
+.photo .libb{position:absolute;right:6px;bottom:6px;z-index:3;border:0;border-radius:8px;background:#7a5200;color:#fff;font:inherit;font-size:14px;min-height:38px;padding:6px 12px;cursor:pointer}
+@media screen and (pointer:coarse){.photo .libb{min-height:46px;font-size:15px}}
+.cap .photo .libb{display:none !important}
+#libOv{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:3vh 10px;overflow:auto}
+#libOv[hidden]{display:none}
+#libOv .lbox{background:#fff;border-radius:10px;max-width:900px;width:100%;padding:14px 16px;color:#222;font-size:15px}
+#libOv .lhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#libOv .lnote{background:#eef1fb;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.7;margin-bottom:8px}
+#libOv .lact{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+#libOv button{font:inherit;font-size:14px;border:0;border-radius:6px;padding:8px 12px;background:#4a5a9a;color:#fff;cursor:pointer;min-height:40px}
+#libOv button.lsub{background:#888}
+#libOv button.pk{background:#1f7a3a}
+#libProg{font-size:13px;color:#333;min-height:18px;margin:4px 0}
+#libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+#libGrid .lt{position:relative;padding:0;min-height:0;background:#ddd;border-radius:6px;overflow:hidden;aspect-ratio:1.34}
+#libGrid .lt img{width:100%;height:100%;object-fit:cover;display:block}
+#libGrid .lt .ln{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:4px;padding:1px 5px}
+#libGrid .lt.used{opacity:.3;cursor:not-allowed}
+#libGrid .lt .lu{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.75);color:#fff;font-size:12px;padding:3px 0}
+#libOv .lempty{padding:18px 4px;color:#555;grid-column:1/-1}
+</style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+  <b>点検報告書</b>
+  <button id="btnPrint">印刷 / PDFで保存</button>
+  <button id="btnPdf">PDFファイルを作成</button>
+  <button id="addSec" class="sub">＋ 診断箇所（見出し）を追加</button>
+  <button id="btnSave" class="sub">このHTMLを保存（写真ごと）</button>
+  <button id="btnNew" class="sub">新しい報告書にする</button>
+  <span id="pageInfo"></span><span id="saveState"></span>
+  <span class="note">黄色くなる所はクリックして直接入力／A4で1枚ずつ自動で区切ります</span>
+</div>
+
+<noscript><div style="max-width:560px;margin:30px auto;padding:20px;background:#fff3b0;border:3px solid #2e7d32;border-radius:10px;font-size:16px;line-height:1.7">
+<b>この画面では点検報告書が動きません。</b><br>
+iPadの「ファイル」アプリのプレビューなどでは、プログラムが止められます。<br>
+<b>Safariで、次のURLを開いてください。</b><br>
+<a href="https://sho4special0thanks4-sketch.github.io/tenken-report-0344b2f2/">https://sho4special0thanks4-sketch.github.io/tenken-report-0344b2f2/</a>
+</div></noscript>
+<div id="doc"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+  if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){document.documentElement.classList.add("ios")}
+  var KEY="teikiShindanReport.v3";
+  var doc=document.getElementById("doc");
+  var DEF_RESULT="異常ありません。";
+  var DEF_NOTE="得られた結果は弊社基準内です。現状では特に対応の必要はございません。次回の定期診断時にも再度確認いたします。";
+  var uid=0;function newSid(){return "s"+Date.now().toString(36)+(uid++)}
+
+  /* ---------- ブロック（A4に並べる最小単位） ---------- */
+  function photoHTML(cap){
+    return '<div class="photo" data-cap="'+cap+'"><img alt="" hidden><span class="ph"></span><button class="rm" type="button" title="写真をはずす">×</button><input type="file" accept="image/*"><input class="camin" type="file" accept="image/*" capture="environment"><button class="cam no-print" type="button">📷 撮影</button></div>';
+  }
+  function headBlock(){
+    return '<div class="blk head" data-sid="head"><div class="rtitle" contenteditable data-ph="タイトル">点検報告書</div>'+
+      '<table class="info">'+
+      '<tr><td class="k" contenteditable>お客様名</td><td contenteditable data-ph="例：半田　進　様邸"></td><td class="k" contenteditable>点検日</td><td contenteditable data-ph="例：2026/10/16"></td></tr>'+
+      '<tr><td class="k" contenteditable>所在地</td><td contenteditable data-ph="任意"></td><td class="k" contenteditable>点検担当</td><td contenteditable data-ph="例：関　翔太"></td></tr></table></div>';
+  }
+  function bandBlock(sid,title){
+    return '<div class="blk band" data-sid="'+sid+'" data-keep="1"><div contenteditable data-ph="見出し（例：外壁）">'+title+'</div>'+
+      '<span class="sec-tools no-print"><button class="mini" type="button" data-act="addEntry">＋診断欄</button><button class="mini del" type="button" data-act="delSec">見出し削除</button></span></div>';
+  }
+  function entryBlock(sid,item,res,note){
+    return '<div class="blk entry" data-sid="'+sid+'">'+photoHTML("写真をクリックして追加（ドラッグ＆ドロップも可）")+
+      '<table class="dg"><tr class="r0"><td class="k" contenteditable>診断項目</td><td contenteditable data-ph="診断項目">'+(item||"")+'</td></tr>'+
+      '<tr class="r1"><td class="k" contenteditable>診断結果</td><td contenteditable data-ph="診断結果">'+(res==null?DEF_RESULT:res)+'</td></tr>'+
+      '<tr class="r2"><td class="k" contenteditable>所見</td><td contenteditable data-ph="所見">'+(note==null?DEF_NOTE:note)+'</td></tr></table>'+
+      '<span class="sec-tools no-print"><button class="mini del" type="button" data-act="delEntry">この診断を削除</button></span></div>';
+  }
+  function closingBlock(){
+    return '<div class="blk closing" data-sid="closing"><div class="other"><div class="lab" contenteditable>総評</div><div class="body" contenteditable data-ph="全体を通してのコメント（任意）"></div></div>'+
+      '<div class="tanto">東京セキスイファミエス株式会社　<span contenteditable data-ph="営業所名"></span></div></div>';
+  }
+  function sectionHTML(title,entries){
+    var sid=newSid();
+    return bandBlock(sid,title)+entries.map(function(e){return entryBlock(sid,e[0],e[1],e[2])}).join("");
+  }
+  function defaultBlocks(){
+    return headBlock()+
+      sectionHTML("基礎　立上り部",[["欠損　※深さ20mm以上の場合は要（判定）"],["ひび割れ　※幅0.5mm以上の場合は要（判定）"]])+
+      sectionHTML("外壁",[["クラック",DEF_RESULT,"特に必要ありません。"]])+
+      sectionHTML("屋根",[[""]])+
+      sectionHTML("バルコニー",[[""]])+
+      sectionHTML("給排水管・水まわり設備",[[""]])+
+      closingBlock();
+  }
+
+  /* ---------- A4ページ割り ---------- */
+  function newPage(){
+    var s=document.createElement("section");s.className="sheet";
+    s.innerHTML='<div class="phead"><span class="wordmark">SEKISUI HEIM</span><div class="bar"></div></div><div class="pbody"></div><div class="pno"></div>';
+    doc.appendChild(s);return s.querySelector(".pbody");
+  }
+  function caretInfo(){
+    var a=document.activeElement;
+    if(!a||!a.isContentEditable||!doc.contains(a))return null;
+    var all=[].slice.call(doc.querySelectorAll("[contenteditable]"));
+    var off=0,sel=getSelection();
+    if(sel.rangeCount){var r=sel.getRangeAt(0).cloneRange();r.selectNodeContents(a);r.setEnd(sel.getRangeAt(0).endContainer,sel.getRangeAt(0).endOffset);off=r.toString().length}
+    return {idx:all.indexOf(a),off:off};
+  }
+  function restoreCaret(c){
+    if(!c||c.idx<0)return;
+    var el=doc.querySelectorAll("[contenteditable]")[c.idx];if(!el)return;
+    el.focus();
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,left=c.off,r=document.createRange();
+    while((n=w.nextNode())){if(n.length>=left){r.setStart(n,left);r.collapse(true);var s=getSelection();s.removeAllRanges();s.addRange(r);return}left-=n.length}
+  }
+  function paginate(){
+    var c=caretInfo(),sy=window.pageYOffset,sx=window.pageXOffset;  /* 組み直す間にページが空になり、表示位置が上へ飛ぶのを防ぐ */
+    var blocks=[].slice.call(doc.querySelectorAll(".blk"));
+    var keep=document.createDocumentFragment();
+    blocks.forEach(function(b){keep.appendChild(b)});
+    doc.innerHTML="";
+    var body=newPage();
+    blocks.forEach(function(b){
+      body.appendChild(b);
+      if(body.scrollHeight>body.clientHeight+1&&body.children.length>1){
+        body.removeChild(b);
+        var carry=[b],prev=body.lastElementChild;
+        if(prev&&prev.getAttribute("data-keep")&&body.children.length>1){body.removeChild(prev);carry.unshift(prev)}
+        body=newPage();
+        carry.forEach(function(x){body.appendChild(x)});
+      }
+    });
+    var sheets=doc.querySelectorAll(".sheet");
+    sheets.forEach(function(s,i){s.querySelector(".pno").textContent="- "+(i+1)+" -"});
+    document.getElementById("pageInfo").textContent="A4 "+sheets.length+"枚　";
+    setCaps();
+    restoreCaret(c);
+    window.scrollTo(sx,sy);
+  }
+  function needRepaginate(){
+    var bodies=doc.querySelectorAll(".pbody");
+    for(var i=0;i<bodies.length;i++){
+      var b=bodies[i];
+      if(b.scrollHeight>b.clientHeight+1&&b.children.length>1)return true;
+      var nx=bodies[i+1];
+      if(nx&&nx.firstElementChild&&b.lastElementChild){
+        var used=b.lastElementChild.offsetTop+b.lastElementChild.offsetHeight;
+        var need=nx.firstElementChild.offsetHeight+(nx.firstElementChild.getAttribute("data-keep")&&nx.children[1]?nx.children[1].offsetHeight:0)+16;
+        if(used+need<b.clientHeight)return true;
+      }
+    }
+    return false;
+  }
+
+  /* ---------- 保存・復元 ---------- */
+  var baked=document.documentElement.getAttribute("data-baked")==="1";
+  var restored=false;
+  if(baked){restored=!!doc.querySelector(".blk")}
+  else{try{var sv=localStorage.getItem(KEY);if(sv){doc.innerHTML=sv;restored=!!doc.querySelector(".blk")}}catch(e){}}
+  if(!restored){doc.innerHTML=defaultBlocks()}
+
+  var st=document.getElementById("saveState"),timer=null;
+  function save(){
+    var snap=ibSnap(),now=new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+    try{localStorage.setItem(KEY,snap);localStorage.setItem(KEY+".t",String(Date.now()));localStorage.removeItem(KEY+".idb");st.textContent="自動保存しました "+now}
+    catch(e){
+      try{localStorage.removeItem(KEY)}catch(e2){}
+      idbPut(KEY,snap,function(ok){
+        if(ok){try{localStorage.setItem(KEY+".idb","1");localStorage.setItem(KEY+".t",String(Date.now()))}catch(e3){}st.textContent="自動保存しました（大容量保存） "+now}
+        else st.textContent="自動保存できません（写真が多すぎます）。「このHTMLを保存」で保存してください";
+      });
+    }
+  }
+  function later(){clearTimeout(timer);timer=setTimeout(function(){if(needRepaginate())paginate();save()},700)}
+  function setCaps(){document.querySelectorAll(".photo").forEach(function(p){
+    var fi=p.querySelector("input:not(.camin)");if(fi)fi.multiple=true;
+    p.querySelector(".ph").textContent="📷 "+(p.getAttribute("data-cap")||"写真を追加");
+    var im=p.querySelector("img");var has=!!(im&&im.getAttribute("src"));
+    p.classList.toggle("has",has);if(has)im.hidden=false;
+  })}
+  /* 画面幅に合わせてA4を縮小（iPad等）。印刷は常に等倍 */
+  function fit(){
+    var w=Math.max(320,document.documentElement.clientWidth-16),a4=794;
+    var z=Math.min(1,w/a4);
+    doc.style.zoom=z<1?z:"";
+  }
+  fit();window.addEventListener("resize",fit);window.addEventListener("orientationchange",fit);
+  paginate();
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){paginate()});
+
+  /* ---------- 写真 ---------- */
+  function loadPhoto(label,file){
+    if(!file||!/^image\//.test(file.type))return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      var im=new Image();
+      im.onload=function(){
+        var max=1400,r=Math.min(1,max/Math.max(im.width,im.height));
+        var c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);
+        c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+        var t=label.querySelector("img");t.src=c.toDataURL("image/jpeg",0.82);t.hidden=false;t.removeAttribute("data-lib");
+        label.classList.add("has");save();
+      };
+      im.src=rd.result;
+    };
+    rd.readAsDataURL(file);
+  }
+  doc.addEventListener("change",function(e){
+    var t=e.target;
+    if(t.matches('.photo input[type=file]')){handlePhotoFiles(t);t.value=""}
+  });
+  function lastOfSid(sid){var l=null;doc.querySelectorAll(".blk").forEach(function(b){if(b.getAttribute("data-sid")===sid)l=b});return l}
+  doc.addEventListener("click",function(e){
+    var t=e.target;
+    if(t.matches(".photo .rm")){e.preventDefault();var p=t.closest(".photo");var im=p.querySelector("img");im.removeAttribute("src");im.removeAttribute("data-lib");im.hidden=true;p.classList.remove("has");save();return}
+    if(t.matches(".photo .cam")){e.preventDefault();t.closest(".photo").querySelector(".camin").click();return}
+    var ph=t.closest(".photo");
+    if(ph&&!t.matches("input")){e.preventDefault();pickPhotos(ph);return}
+    var a=t.getAttribute&&t.getAttribute("data-act");
+    var blk=t.closest&&t.closest(".blk");
+    if(a==="addEntry"){lastOfSid(blk.getAttribute("data-sid")).insertAdjacentHTML("afterend",entryBlock(blk.getAttribute("data-sid"),""));paginate();save()}
+    if(a==="delEntry"){if(confirm("この写真と診断欄を削除します。よろしいですか？")){blk.remove();paginate();save()}}
+    if(a==="delSec"){if(confirm("この見出しの写真・診断欄をすべて削除します。よろしいですか？")){var sid=blk.getAttribute("data-sid");[].slice.call(doc.querySelectorAll(".blk")).forEach(function(b){if(b.getAttribute("data-sid")===sid)b.remove()});paginate();save()}}
+  });
+  doc.addEventListener("input",later);
+  doc.addEventListener("paste",function(e){
+    if(e.target.isContentEditable){e.preventDefault();var s=(e.clipboardData||window.clipboardData).getData("text/plain");document.execCommand("insertText",false,s)}
+  });
+  ["dragover","dragleave","drop"].forEach(function(ev){
+    doc.addEventListener(ev,function(e){
+      var p=e.target.closest&&e.target.closest(".photo");if(!p)return;
+      e.preventDefault();
+      if(ev==="dragover")p.classList.add("drag");else p.classList.remove("drag");
+      if(ev==="drop")loadPhoto(p,e.dataTransfer.files[0]);
+    });
+  });
+
+  /* ---------- 定型文プルダウン（欄をタップすると「▼ 定型文」が出る。自由入力はそのまま可能） ---------- */
+  /* ====== 共通の使いやすさ部品（お客様情報の一括入力／診断箇所のひな形／複数写真／自動保存の復元／PDF軽量版） ====== */
+  var IB_FIELDS=[{id:"name",label:"お客様名",type:"text",ph:"例：半田　進　様邸",cell:function(){return document.querySelector('#doc table.info tr:nth-child(1) td:nth-child(2)')}},
+ {id:"date",label:"点検日",type:"date",cell:function(){return document.querySelector('#doc table.info tr:nth-child(1) td:nth-child(4)')}},
+ {id:"place",label:"所在地",type:"text",ph:"任意",cell:function(){return document.querySelector('#doc table.info tr:nth-child(2) td:nth-child(2)')}},
+ {id:"tanto",label:"点検担当",type:"text",ph:"例：関　翔太",remember:true,cell:function(){return document.querySelector('#doc table.info tr:nth-child(2) td:nth-child(4)')}}];
+  var IB_PRESETS=[["基礎（立上り部）","基礎　立上り部",[["欠損　※深さ20mm以上の場合は要（判定）"],["ひび割れ　※幅0.5mm以上の場合は要（判定）"]]],
+ ["外壁","外壁",[["クラック",DEF_RESULT,"特に必要ありません。"]]],
+ ["屋根","屋根",[[""]]],["バルコニー","バルコニー",[[""]]],["コーキング","コーキング",[[""]]],
+ ["給排水管・水まわり設備","給排水管・水まわり設備",[[""]]],["小屋裏","小屋裏",[[""]]],["床下","床下",[[""]]],["白紙の見出し","",[[""]]]];
+  function ibItemOf(blk){return (blk.querySelector("table.dg tr.r0 td:nth-child(2)")||{}).textContent||""}
+  function ibInsertSection(html){doc.querySelector(".blk.closing").insertAdjacentHTML("beforebegin",html)}
+  function ibPad(n){return ("0"+n).slice(-2)}
+  function ibIso(t){
+    var m=/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec((t||"").replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}));
+    if(!m||+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31)return "";
+    return m[1]+"-"+ibPad(m[2])+"-"+ibPad(m[3]);
+  }
+  function ibToday(){var d=new Date();return d.getFullYear()+"/"+ibPad(d.getMonth()+1)+"/"+ibPad(d.getDate())}
+  function ibField(id){for(var i=0;i<IB_FIELDS.length;i++)if(IB_FIELDS[i].id===id)return IB_FIELDS[i];return null}
+  function ibInput(f){return document.getElementById("ib_"+f.id)}
+
+  /* --- 大きな保存領域(IndexedDB)：localStorageに入りきらないとき用 --- */
+  function idbOpen(cb){
+    try{var rq=indexedDB.open("ftReportStore",1);
+      rq.onupgradeneeded=function(){rq.result.createObjectStore("kv")};
+      rq.onsuccess=function(){cb(rq.result)};rq.onerror=function(){cb(null)};
+    }catch(e){cb(null)}
+  }
+  function idbPut(k,v,done){idbOpen(function(db){if(!db){done&&done(false);return}
+    try{var tx=db.transaction("kv","readwrite");tx.objectStore("kv").put(v,k);tx.oncomplete=function(){db.close();done&&done(true)};tx.onerror=function(){db.close();done&&done(false)}}catch(e){done&&done(false)}})}
+  function idbGet(k,done){idbOpen(function(db){if(!db){done(null);return}
+    try{var rq=db.transaction("kv").objectStore("kv").get(k);rq.onsuccess=function(){db.close();done(rq.result||null)};rq.onerror=function(){db.close();done(null)}}catch(e){done(null)}})}
+  function idbDel(k){idbOpen(function(db){if(!db)return;try{var tx=db.transaction("kv","readwrite");tx.objectStore("kv").delete(k);tx.oncomplete=function(){db.close()}}catch(e){}})}
+
+  function ibSnap(){return doc.innerHTML}
+  function ibApplySnap(s){doc.innerHTML=s;paginate()}
+
+  /* --- 複数の写真を一度に選ぶ：2枚目以降は同じ診断項目の欄が自動で増えて入る --- */
+  function handlePhotoFiles(inp){handleFiles(inp.closest(".photo"),[].slice.call(inp.files||[]))}
+  function handleFiles(label,files){
+    if(!files.length)return;
+    var blk=label.closest(".blk");
+    loadPhoto(label,files[0]);
+    if(files.length>1&&blk&&blk.classList.contains("entry")){
+      /* 診断項目・診断結果・所見の文面も、元の欄からそのままコピーする */
+      var sid=blk.getAttribute("data-sid"),vals=[].slice.call(blk.querySelectorAll(".dg [data-ph]")).map(function(c){return c.innerHTML}),after=blk,labels=[];
+      files.slice(1).forEach(function(){after.insertAdjacentHTML("afterend",entryBlock(sid,vals[0],vals[1],vals[2]));after=after.nextElementSibling;labels.push(after.querySelector(".photo"))});
+      paginate();
+      labels.forEach(function(l,i){loadPhoto(l,files[i+1])});
+    }
+  }
+  /* 写真を選ぶ：対応ブラウザ(Chrome/Edge等)は前回選んだフォルダを記憶して開く。非対応(iPad Safari等)は従来の選択画面 */
+  function pickPhotos(ph){
+    var inp=ph.querySelector("input:not(.camin)");
+    if(!window.showOpenFilePicker){inp.click();return}
+    window.showOpenFilePicker({multiple:true,id:"ftPhotos",types:[{description:"写真",accept:{"image/*":[".jpg",".jpeg",".png",".heic",".webp",".gif"]}}]}).then(function(hs){
+      return Promise.all(hs.map(function(h){return h.getFile()}))
+    }).then(function(fs){handleFiles(ph,fs)}).catch(function(err){if(!err||err.name!=="AbortError")inp.click()});
+  }
+
+  function ibCleanHTML(el){var c=el.cloneNode(true);["tmplBtn","tmplMenu","rowTools","secMenu","dateBtn","infobar","btnPdfLight","pdfBusy"].forEach(function(i){var x=c.querySelector("#"+i);if(x)x.remove()});return c.outerHTML}
+  /* --- PDFを作る（失敗したら軽量版で自動やり直し） --- */
+  function ibMakePdf(light){
+    buildPdf(light).then(function(pdf){
+      var blob=pdf.output("blob"),name=pdfName();
+      if(light)name=name.replace(/\.pdf$/,"_軽量.pdf");
+      var file=new File([blob],name,{type:"application/pdf"});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:name}).catch(function(){pdf.save(name)});
+      }else{pdf.save(name)}
+    }).catch(function(e){
+      if(e&&e.message==="lib")return;
+      if(!light){alert("PDFを作成できませんでした（写真が多いと、iPadの記憶容量が足りなくなることがあります）。画質を下げた「軽量版」で作り直します。");ibMakePdf(true)}
+      else alert("軽量版でもPDFを作成できませんでした。「印刷 / PDFで保存」を使うか、「このHTMLを保存」で保存してください。");
+    });
+  }
+
+  /* --- お客様情報パネル／診断箇所のひな形メニュー／キーボードで隠れない --- */
+  function ibBanner(fromSaved){
+    var m=document.getElementById("ibMsg");if(!m)return;m.innerHTML="";
+    if(fromSaved){
+      var t="";try{var ts=+localStorage.getItem(KEY+".t");if(ts){var d=new Date(ts);t="（保存："+(d.getMonth()+1)+"/"+d.getDate()+" "+d.getHours()+":"+ibPad(d.getMinutes())+"）"}}catch(e){}
+      m.innerHTML='<div class="ibnote">前回の続きを開いています'+t+'<button type="button" id="ibNew">新しい報告書にする</button><button type="button" id="ibOk">このまま続ける</button></div>';
+      document.getElementById("ibNew").onclick=function(){document.getElementById("btnNew").click()};
+      document.getElementById("ibOk").onclick=function(){m.innerHTML=""};
+    }else{
+      var seen=false;try{seen=localStorage.getItem("ftHintSeen")==="1"}catch(e){}
+      if(!seen){
+        m.innerHTML='<div class="ibnote">使い方：①ここにお客様情報を入れる　②下の黄色い欄をタップして入力・📷で撮影　③上の「PDFファイルを作成」で共有<button type="button" id="ibOk">閉じる</button></div>';
+        document.getElementById("ibOk").onclick=function(){m.innerHTML="";try{localStorage.setItem("ftHintSeen","1")}catch(e){}};
+      }
+    }
+  }
+  function ibFromCell(f){
+    var c=f.cell(),inp=ibInput(f);if(!c||!inp)return;
+    var v=f.type==="date"?ibIso(c.textContent):c.textContent.replace(/^\s+|\s+$/g,"");
+    if(inp.value!==v&&document.activeElement!==inp)inp.value=v;
+  }
+  function ibToCell(f,inp){
+    var c=f.cell();if(!c)return;
+    var v=inp.value;
+    if(f.type==="date")v=v?v.replace(/-/g,"/"):"";
+    if(f.remember){try{localStorage.setItem("ftTanto",v)}catch(e){}}
+    c.textContent=v;c.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+  function ibRefresh(fromSaved){IB_FIELDS.forEach(ibFromCell);if(fromSaved!==undefined)ibBanner(fromSaved)}
+  function ibYear(){
+    var h=document.getElementById("ibHint"),fh=ibField("hand"),fd=ibField("date");if(!h||!fh||!fd)return;
+    var hc=fh.cell(),dc=fd.cell(),a=ibIso(hc&&hc.textContent),b=ibIso(dc&&dc.textContent);
+    if(!a||!b){h.textContent="";return}
+    var y=(new Date(b)-new Date(a))/31557600000;
+    if(y<0){h.textContent="診断日がお引渡し日より前になっています。日付を確かめてください。";return}
+    var n=Math.round(y/5)*5,yc=document.querySelector('#cover [data-f="3"]'),ys=y.toFixed(1).replace(/\.0$/,"");
+    if(n>=20&&n<=60&&Math.abs(y-n)<=2.5&&yc){
+      if(yc.textContent!==n+"年診断"){yc.textContent=n+"年診断";yc.dispatchEvent(new Event("input",{bubbles:true}))}
+      h.textContent="お引渡しから約"+ys+"年 → 「"+n+"年診断」に設定しました（違うときは表紙の年数で直せます）";
+    }else{
+      h.textContent="お引渡しから約"+ys+"年。20〜60年（5年刻み）の区分に当てはまらないため、年数は変えていません。";
+    }
+  }
+  (function(){
+    var old=document.getElementById("infobar");if(old)old.remove();
+    var oldm=document.getElementById("secMenu");if(oldm)oldm.remove();
+    var oldl=document.getElementById("btnPdfLight");if(oldl)oldl.remove();
+    var box=document.createElement("details");box.id="infobar";box.className="no-print";box.open=true;
+    var h='<summary>お客様情報（ここに入れると報告書の該当欄に入ります）</summary><div id="ibMsg"></div><div class="ibgrid">';
+    IB_FIELDS.forEach(function(f){h+='<label>'+f.label+'<input id="ib_'+f.id+'" type="'+f.type+'"'+(f.ph?' placeholder="'+f.ph+'"':'')+' autocomplete="off"></label>'});
+    h+='</div><div id="ibHint"></div>';
+    box.innerHTML=h;
+    var tb=document.querySelector(".toolbar");tb.parentNode.insertBefore(box,tb.nextSibling);
+    IB_FIELDS.forEach(function(f){
+      var inp=ibInput(f),fn=function(){ibToCell(f,inp)};
+      inp.addEventListener("input",fn);if(f.type==="date")inp.addEventListener("change",fn);
+    });
+    document.addEventListener("input",function(e){
+      IB_FIELDS.forEach(function(f){if(f.cell()===e.target)ibFromCell(f)});
+      var fh=ibField("hand"),fd=ibField("date");
+      if(fh&&((fh.cell()===e.target)||(fd.cell()===e.target)))ibYear();
+    });
+    /* 担当者名は前回の入力を覚えておく（空のときだけ入れる） */
+    IB_FIELDS.forEach(function(f){
+      if(!f.remember)return;var c=f.cell();
+      try{var r=localStorage.getItem("ftTanto");if(c&&r&&!c.textContent.replace(/\s/g,""))c.textContent=r}catch(e){}
+    });
+    if(true){var dc=ibField("date").cell();if(dc&&!restored&&!dc.textContent.replace(/\s/g,""))dc.textContent=ibToday()}
+    ibRefresh(restored&&!baked);
+
+    /* 診断箇所のひな形メニュー */
+    var menu=document.createElement("div");menu.id="secMenu";document.body.appendChild(menu);
+    menu.innerHTML='<div class="ttl">追加する診断箇所を選んでください</div>'+IB_PRESETS.map(function(p,i){return '<button type="button" data-i="'+i+'">'+p[0]+'</button>'}).join("");
+    var ab=document.getElementById("addSec");
+    ab.textContent="＋ 診断箇所を追加 ▼";
+    ab.addEventListener("click",function(e){
+      e.stopPropagation();
+      if(menu.style.display==="block"){menu.style.display="none";return}
+      var r=ab.getBoundingClientRect();menu.style.display="block";
+      menu.style.left=Math.max(4,Math.min(innerWidth-menu.offsetWidth-4,r.left))+"px";menu.style.top=(r.bottom+4)+"px";
+    });
+    menu.addEventListener("click",function(e){
+      var b=e.target.closest("button[data-i]");if(!b)return;
+      var p=IB_PRESETS[+b.getAttribute("data-i")];menu.style.display="none";
+      ibInsertSection(sectionHTML(p[1],p[2]));paginate();save();
+      var bands=doc.querySelectorAll(".blk.band");var nb=bands[bands.length-1];
+      if(nb)nb.scrollIntoView({behavior:"smooth",block:"center"});
+    });
+    document.addEventListener("click",function(e){if(menu.style.display==="block"&&!menu.contains(e.target))menu.style.display="none"});
+
+    /* PDF：軽量版ボタン */
+    var bp=document.getElementById("btnPdf"),bl=document.createElement("button");
+    bl.id="btnPdfLight";bl.className="sub";bl.textContent="PDF（軽量）";bl.title="画質を下げて小さいPDFを作ります";
+    bp.parentNode.insertBefore(bl,bp.nextSibling);
+    bp.addEventListener("click",function(){ibMakePdf(false)});
+    bl.addEventListener("click",function(){ibMakePdf(true)});
+
+    /* 入力欄がキーボードで隠れないようにする */
+    document.addEventListener("focusin",function(e){
+      var t=e.target;if(!t||!t.isContentEditable)return;
+      setTimeout(function(){
+        var vv=window.visualViewport,bottom=vv?vv.offsetTop+vv.height:innerHeight;
+        var r=t.getBoundingClientRect(),tb2=document.querySelector(".toolbar"),top=(tb2?tb2.offsetHeight:0)+8;
+        if(r.height>bottom*0.6)return;
+        if(r.bottom>bottom-12)window.scrollBy(0,r.bottom-bottom+70);
+        else if(r.top<top)window.scrollBy(0,r.top-top-20);
+      },450);
+    });
+
+    /* localStorageに入りきらず大容量保存に回っていたときの復元 */
+    try{
+      if(!baked&&!localStorage.getItem(KEY)&&localStorage.getItem(KEY+".idb")==="1"){
+        idbGet(KEY,function(s){if(s){ibApplySnap(s);ibRefresh(true)}});
+      }
+    }catch(e){}
+  })();
+
+  /* ---------- 日付欄：カレンダーから選ぶ（手入力もそのまま可） ---------- */
+  (function(){
+    var o=document.getElementById("dateBtn");if(o)o.remove();
+    var SEL='td[data-ph*="2026/10/16"]';
+    var wrap=document.createElement("label");wrap.id="dateBtn";wrap.textContent="📅 日付";
+    var inp=document.createElement("input");inp.type="date";inp.setAttribute("aria-label","日付を選ぶ");wrap.appendChild(inp);document.body.appendChild(wrap);
+    var cur=null,hideT=null,picking=false;
+    function pad(n){return ("0"+n).slice(-2)}
+    function toIso(t){var m=/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec((t||"").replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248)}));return m?m[1]+"-"+pad(m[2])+"-"+pad(m[3]):""}
+    function place(){
+      if(!cur||!document.body.contains(cur)){wrap.style.display="none";return}
+      var r=cur.getBoundingClientRect();
+      if(r.bottom<0||r.top>innerHeight){wrap.style.display="none";return}
+      wrap.style.display="block";
+      var w=wrap.offsetWidth,h=wrap.offsetHeight;
+      wrap.style.left=Math.max(4,Math.min(innerWidth-w-4,r.right-w-3))+"px";
+      wrap.style.top=Math.max(4,r.top+(r.height-h)/2)+"px";
+    }
+    function hide(){cur=null;wrap.style.display="none"}
+    inp.addEventListener("click",function(){picking=true;try{if(inp.showPicker)inp.showPicker()}catch(e){}});
+    inp.addEventListener("change",function(){
+      if(cur&&inp.value){var p=inp.value.split("-");cur.textContent=p[0]+"/"+p[1]+"/"+p[2];cur.dispatchEvent(new Event("input",{bubbles:true}))}
+      picking=false;place();
+    });
+    inp.addEventListener("blur",function(){picking=false;clearTimeout(hideT);hideT=setTimeout(function(){if(!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(SEL)))hide()},250)});
+    document.addEventListener("focusin",function(e){
+      var c=e.target.closest&&e.target.closest(SEL);clearTimeout(hideT);
+      if(c){cur=c;inp.value=toIso(c.textContent);place()}else if(e.target!==inp&&!picking)hide();
+    });
+    document.addEventListener("focusout",function(){clearTimeout(hideT);hideT=setTimeout(function(){if(picking||document.activeElement===inp)return;if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(SEL))return;hide()},250)});
+    window.addEventListener("scroll",place,true);window.addEventListener("resize",place);
+  })();
+
+  (function(){
+    ["tmplBtn","tmplMenu"].forEach(function(i){var o=document.getElementById(i);if(o)o.remove()});
+    function esc(t){return String(t).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+    var MAINT="異常ありませんがメンテナンス時期を迎えています。この機会にご検討ください。",DUE="メンテナンスの時期は迎えております。この機会にご検討ください。";
+    var LISTS={
+      res:["異常ありません。",MAINT,DUE],
+      note:[DEF_NOTE,"特に必要ありません。",MAINT,DUE]
+    };
+    var TITLES={res:"診断結果の定型文",note:"所見の定型文"};
+    var btn=document.createElement("button");btn.id="tmplBtn";btn.type="button";btn.textContent="▼ 定型文";document.body.appendChild(btn);
+    var menu=document.createElement("div");menu.id="tmplMenu";document.body.appendChild(menu);
+    var cur=null,hideT=null;
+    function kind(el){
+      if(!el||!el.matches)return null;
+      if(el.matches("table.dg tr.r1 td:nth-child(2)"))return "res";
+      if(el.matches("table.dg tr.r2 td:nth-child(2)"))return "note";
+      return null;
+    }
+    function place(){
+      if(!cur||!document.body.contains(cur)){btn.style.display="none";return}
+      var r=cur.getBoundingClientRect();
+      if(r.bottom<0||r.top>innerHeight){btn.style.display="none";return}
+      btn.style.display="block";
+      var w=btn.offsetWidth,h=btn.offsetHeight;
+      btn.style.left=Math.max(4,Math.min(innerWidth-w-4,r.right-w-3))+"px";
+      btn.style.top=Math.max(4,r.height>h*2.2?r.bottom-h-3:r.top+(r.height-h)/2)+"px";
+    }
+    function closeMenu(){menu.style.display="none"}
+    function openMenu(){
+      var k=kind(cur);if(!k)return;
+      menu.innerHTML='<div class="ttl">'+TITLES[k]+'（選ぶとこの欄の文章が入れ替わります）</div>'+
+        LISTS[k].map(function(t,i){return '<button type="button" data-i="'+i+'">'+esc(t)+'</button>'}).join("")+
+        '<button type="button" class="clr" data-i="-1">この欄の文章を消す</button>';
+      menu.style.display="block";
+      var br=btn.getBoundingClientRect(),mh=menu.offsetHeight,mw=menu.offsetWidth;
+      menu.style.left=Math.max(4,Math.min(innerWidth-mw-4,br.right-mw))+"px";
+      var below=innerHeight-br.bottom-6;
+      menu.style.top=(below>=mh||below>br.top?br.bottom+4:Math.max(4,br.top-mh-4))+"px";
+      menu.style.maxHeight=Math.max(160,Math.max(below,br.top-10))+"px";
+    }
+    function keepFocus(e){e.preventDefault()}
+    /* touchstart で preventDefault するとiPadではclickが発生しないので、mousedownだけで止める */
+    btn.addEventListener("mousedown",keepFocus);menu.addEventListener("mousedown",keepFocus);
+    btn.addEventListener("click",function(){menu.style.display==="block"?closeMenu():openMenu()});
+    menu.addEventListener("click",function(e){
+      var b=e.target.closest("button[data-i]");if(!b||!cur)return;
+      var i=+b.getAttribute("data-i"),k=kind(cur);
+      cur.textContent=i<0?"":LISTS[k][i];
+      cur.focus();
+      var rg=document.createRange();rg.selectNodeContents(cur);rg.collapse(false);var sl=getSelection();sl.removeAllRanges();sl.addRange(rg);
+      cur.dispatchEvent(new Event("input",{bubbles:true}));
+      closeMenu();place();
+    });
+    doc.addEventListener("focusin",function(e){
+      var el=e.target.closest&&e.target.closest("[contenteditable]");
+      clearTimeout(hideT);
+      if(kind(el)){cur=el;closeMenu();place()}else{cur=null;btn.style.display="none";closeMenu()}
+    });
+    doc.addEventListener("focusout",function(){clearTimeout(hideT);hideT=setTimeout(function(){if(menu.style.display!=="block"&&document.activeElement!==btn){cur=null;btn.style.display="none"}},250)});
+    document.addEventListener("mousedown",function(e){if(menu.style.display==="block"&&!menu.contains(e.target)&&e.target!==btn)closeMenu()});
+    document.addEventListener("touchstart",function(e){if(menu.style.display==="block"&&!menu.contains(e.target)&&e.target!==btn)closeMenu()},{passive:true});
+    window.addEventListener("scroll",function(e){if(menu.contains(e.target))return;place();closeMenu()},true);
+    window.addEventListener("resize",function(){place();closeMenu()});
+  })();
+
+  document.getElementById("btnPrint").addEventListener("click",function(){clearTimeout(timer);if(needRepaginate())paginate();save();window.print()});
+  document.getElementById("btnNew").addEventListener("click",function(){
+    if(confirm("今の内容を消して、新しい報告書にします。よろしいですか？\n（必要なら先に「このHTMLを保存」をしてください）\n（使った写真は、ライブラリから外れます）")){
+      try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+".t");localStorage.removeItem(KEY+".idb")}catch(e){}idbDel(KEY);
+      document.documentElement.removeAttribute("data-baked");
+      (window.ftBeforeNew||function(g){g()})(function(){location.reload()});
+    }
+  });
+
+  /* ---------- PDFファイルを作成（用紙1枚＝A4 1ページ。印刷機能に頼らない） ---------- */
+  function buildPdf(light){
+    if(!window.html2canvas||!window.jspdf){alert("PDF作成の部品を読み込めませんでした。ネットにつないでから、ページを更新してください。");return Promise.reject(new Error("lib"))}
+    clearTimeout(timer);if(needRepaginate())paginate();save();
+    var root=document.documentElement,prevZoom=doc.style.zoom;
+    var busy=document.createElement("div");busy.id="pdfBusy";busy.textContent="PDFを作成しています…";document.body.appendChild(busy);
+    root.classList.add("cap");doc.style.zoom="";
+    var pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
+    var sheets=[].slice.call(doc.querySelectorAll(".sheet"));
+    /* html2canvasはobject-fitに非対応のため、写真は背景画像（cover）に置き換えて撮る */
+    var swapped=[];
+    doc.querySelectorAll(".photo.has").forEach(function(p){
+      var im=p.querySelector("img");if(!im||!im.getAttribute("src"))return;
+      swapped.push([p,im,p.style.cssText]);
+      p.style.background="#fff url("+im.getAttribute("src")+") center/cover no-repeat";
+      im.style.visibility="hidden";
+    });
+    var chain=Promise.resolve();
+    sheets.forEach(function(sh,i){
+      chain=chain.then(function(){
+        return window.html2canvas(sh,{scale:light?1.3:2,backgroundColor:"#ffffff",useCORS:true,logging:false}).then(function(c){
+          if(i>0)pdf.addPage("a4","portrait");
+          pdf.addImage(c.toDataURL("image/jpeg",light?0.7:0.92),"JPEG",0,0,210,297,undefined,"FAST");
+        });
+      });
+    });
+    return chain.then(function(){return pdf}).finally(function(){
+      swapped.forEach(function(x){x[0].style.cssText=x[2];x[1].style.visibility=""});
+      root.classList.remove("cap");doc.style.zoom=prevZoom;fit();busy.remove();
+    });
+  }
+  window.__buildPdf=buildPdf;
+  function pdfName(){
+    var cell=doc.querySelector("table.info td:nth-child(2)");
+    var owner=((cell&&cell.textContent)||"").replace(/\s|　/g,"")||"報告書";
+    return "点検報告書_"+owner+".pdf";
+  }
+  document.getElementById("btnSave").addEventListener("click",function(){
+    paginate();save();
+    var root=document.documentElement;root.setAttribute("data-baked","1");
+    var html="<!DOCTYPE html>\n"+ibCleanHTML(root);
+    root.removeAttribute("data-baked");
+    var cell=doc.querySelector("table.info td:nth-child(2)");
+    var owner=((cell&&cell.textContent)||"").replace(/\s|　/g,"")||"報告書";
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+    a.download="点検報告書_"+owner+".html";document.body.appendChild(a);a.click();a.remove();
+  });
+  /* ====== 履歴つき自動保存（5分ごと・最新20件・端末内のIndexedDB） ====== */
+  (function(){
+    var HK=KEY+".hidx",EVERY=300000,MAXN=20,MAXBYTES=150000000,last=null,lastAt=0,busy=false;
+    function pad(n){return ("0"+n).slice(-2)}
+    function label(t){var d=new Date(t);return (d.getMonth()+1)+"/"+d.getDate()+" "+pad(d.getHours())+":"+pad(d.getMinutes())}
+    function meta(snap,t){
+      var fl=ibField("name"),n=fl&&fl.cell(),nm=((n&&n.textContent)||"").replace(/\s|　/g,"").replace(/様邸$/,"");
+      var ph=0;document.querySelectorAll(".photo img").forEach(function(i){if(i.getAttribute("src"))ph++});
+      return {k:KEY+".h."+t,t:t,name:nm,photos:ph,size:snap.length};
+    }
+    function getIdx(cb){idbGet(HK,function(s){var a=[];try{a=JSON.parse(s||"[]")}catch(e){}cb(a)})}
+    function trim(a){
+      a.sort(function(x,y){return y.t-x.t});
+      var tot=0,keep=[];
+      a.forEach(function(m,i){tot+=m.size;if(i<MAXN&&(i<3||tot<=MAXBYTES))keep.push(m);else idbDel(m.k)});
+      return keep;
+    }
+    /* force=true: 変更がなくても保存。done: 保存が終わってから呼ぶ */
+    function snapshot(force,done){
+      var fin=function(){busy=false;done&&done()};
+      if(busy){done&&done();return}
+      var snap;try{snap=ibSnap()}catch(e){done&&done();return}
+      if(last===null){last=snap;if(!force){done&&done();return}}
+      if(!force&&snap===last){done&&done();return}
+      busy=true;var t=Date.now(),m=meta(snap,t);
+      idbPut(m.k,snap,function(ok){
+        if(!ok){var s=document.getElementById("saveState");if(s)s.textContent="履歴を保存できません（端末の空きが足りません）";fin();return}
+        last=snap;lastAt=t;
+        getIdx(function(a){a.push(m);a=trim(a);idbPut(HK,JSON.stringify(a),function(){
+          var s=document.getElementById("saveState");if(s)s.textContent="履歴に保存 "+label(t);fin();
+        })});
+      });
+    }
+    window.ftHistSnapshot=snapshot;
+    window.ftHistInfo=function(cb){getIdx(function(a){var b=0;a.forEach(function(x){b+=x.size});cb({n:a.length,bytes:b})})};
+    window.ftHistClear=function(cb){getIdx(function(a){a.forEach(function(x){idbDel(x.k)});idbPut(HK,"[]",function(){cb&&cb(a.length)})})};
+    setTimeout(function(){try{last=ibSnap()}catch(e){}},2500);
+    setInterval(function(){snapshot(false)},EVERY);
+    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&Date.now()-lastAt>60000)snapshot(false)});
+    window.addEventListener("pagehide",function(){if(Date.now()-lastAt>60000)snapshot(false)});
+    try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+
+    /* --- 「保存履歴から戻す」画面 --- */
+    var tb=document.getElementById("btnNew"),btn=document.createElement("button");
+    btn.id="btnHist";btn.className="sub";btn.textContent="🕘 保存履歴から戻す";
+    tb.parentNode.insertBefore(btn,tb);
+    var ov=document.createElement("div");ov.id="histOv";ov.className="no-print";ov.hidden=true;
+    ov.innerHTML='<div class="hbox"><div class="hhead"><b>保存履歴から戻す</b><button type="button" id="histClose">閉じる</button></div>'+
+      '<div class="hnote">5分ごとに、変更があれば自動で保存しています（最新20件・この端末の中だけ）。ページが落ちたり閉じてしまったときは、ここから時点を選んで戻せます。戻す前の状態も履歴に残ります。</div><div class="hact"><span id="histUse"></span><button type="button" id="histDel" class="hdel" hidden>履歴をすべて消す</button></div><div id="histList"></div></div>';
+    document.body.appendChild(ov);
+    function close(){ov.hidden=true}
+    document.getElementById("histClose").onclick=close;
+    ov.addEventListener("click",function(e){if(e.target===ov)close()});
+    function render(a){
+      var L=document.getElementById("histList");
+      var tot=0;a.forEach(function(m){tot+=m.size});
+      document.getElementById("histUse").textContent=a.length?("保存履歴："+a.length+"件・約"+(tot/1048576).toFixed(1)+"MB"):"";
+      var hd=document.getElementById("histDel");hd.hidden=!a.length;
+      hd.onclick=function(){
+        if(!confirm("保存履歴 "+a.length+"件（約"+(tot/1048576).toFixed(1)+"MB）をすべて消します。\n今開いている報告書と、写真ライブラリは消えません。消した履歴は元に戻せません。よろしいですか？"))return;
+        window.ftHistClear(function(){render([])});
+      };
+      if(!a.length){L.innerHTML='<div class="hempty">まだ履歴はありません。入力して5分たつと、ここに出ます。</div>';return}
+      L.innerHTML="";
+      a.forEach(function(m){
+        var r=document.createElement("div");r.className="hrow";
+        r.innerHTML='<span class="ht">'+label(m.t)+'</span><span class="hn">'+(m.name?m.name+" 様邸":"（お客様名なし）")+'</span><span class="hp">写真 '+m.photos+' 枚</span>';
+        var b=document.createElement("button");b.type="button";b.textContent="この時点に戻す";
+        b.onclick=function(){
+          if(!confirm(label(m.t)+" の状態に戻します。\n今の内容も履歴に残してから戻します。よろしいですか？"))return;
+          snapshot(true,function(){
+            idbGet(m.k,function(s){
+              if(!s){alert("この履歴を読み出せませんでした。");return}
+              ibApplySnap(s);save();try{ibRefresh()}catch(e){}last=s;close();
+            });
+          });
+        };
+        r.appendChild(b);L.appendChild(r);
+      });
+    }
+    btn.onclick=function(){ov.hidden=false;document.getElementById("histList").innerHTML='<div class="hempty">読み込み中…</div>';getIdx(function(a){a.sort(function(x,y){return y.t-x.t});render(a)})};
+    /* 「新しい報告書にする」の前に、今の内容を履歴へ */
+    window.ftBeforeNew=function(go){snapshot(true,go)};
+  })();
+  /* ====== 写真ライブラリ：先に何枚も取り込み、使った写真は選べなくなる（重複防止）
+     写真本体は1枚ずつ別々にIndexedDBへ保存し、画面には小さな画像だけ持つ（200枚でも軽く動かすため） ====== */
+  (function(){
+    var LK=KEY+".lib",PK=KEY+".libp.",LIB=[],mode=null,target=null,importing=false,placing=false;
+    function usedIds(){var u={};doc.querySelectorAll("img[data-lib]").forEach(function(i){if(i.getAttribute("src"))u[i.getAttribute("data-lib")]=1});return u}
+    function persist(cb){
+      idbPut(LK,JSON.stringify(LIB.map(function(x){return {id:x.id,k:x.k,th:x.th,sz:x.sz||0}})),function(ok){
+        if(!ok){var s=document.getElementById("saveState");if(s)s.textContent="ライブラリを端末に保存できません（空き容量が足りません）"}
+        cb&&cb(ok);
+      });
+    }
+    function counts(){var u=usedIds(),n=0;LIB.forEach(function(x){if(u[x.id])n++});return {all:LIB.length,used:n,left:LIB.length-n}}
+    function badge(){var c=counts();btn.textContent="📚 写真ライブラリ"+(c.all?"（残り"+c.left+"枚）":"")}
+    var tb=document.getElementById("btnHist")||document.getElementById("btnNew"),btn=document.createElement("button");
+    btn.id="btnLib";btn.className="sub";btn.textContent="📚 写真ライブラリ";tb.parentNode.insertBefore(btn,tb);
+
+    var ov=document.createElement("div");ov.id="libOv";ov.className="no-print";ov.hidden=true;
+    ov.innerHTML='<div class="lbox"><div class="lhead"><b id="libTitle">写真ライブラリ</b><button type="button" id="libClose">閉じる</button></div>'+
+      '<div class="lnote" id="libNote"></div><div class="luse" id="libUse"></div>'+
+      '<div class="lact"><button type="button" id="libAdd">📥 写真を取り込む（まとめて選べます）</button><button type="button" id="libPack" class="pk">📦 写真パックから取り込む</button><button type="button" id="libClear" class="lsub">未使用の写真をすべて外す</button></div>'+
+      '<input type="file" id="libFile" accept="image/*" multiple hidden><input type="file" id="libPackFile" accept=".html,.htm,text/html" multiple hidden><div id="libProg"></div><div id="libGrid"></div></div>';
+    document.body.appendChild(ov);
+    var fileIn=document.getElementById("libFile"),grid=document.getElementById("libGrid"),prog=document.getElementById("libProg"),note=document.getElementById("libNote");
+    function close(){ov.hidden=true;mode=null;target=null;badge()}
+    document.getElementById("libClose").onclick=close;
+    ov.addEventListener("click",function(e){if(e.target===ov)close()});
+    document.getElementById("libAdd").onclick=function(){if(!importing)fileIn.click()};
+
+    function usage(){
+      var el=document.getElementById("libUse");if(!el)return;
+      var c=counts(),lb=0;LIB.forEach(function(x){lb+=x.sz||0});
+      var h=null,est=null;
+      function show(){
+        var t="使用中の容量：写真ライブラリ "+c.all+"枚・約"+(lb/1048576).toFixed(1)+"MB／保存履歴 "+(h?(h.n+"件・約"+(h.bytes/1048576).toFixed(1)+"MB"):"（確認中）");
+        if(est&&est.quota)t+="／この端末全体で約"+(est.usage/1048576).toFixed(0)+"MB（保存できる目安 約"+(est.quota/1073741824).toFixed(1)+"GB）";
+        el.textContent=t;
+      }
+      show();
+      if(window.ftHistInfo)window.ftHistInfo(function(r){h=r;show()});
+      try{if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){est=e;show()})}catch(e){}
+    }
+    function render(){
+      var c=counts(),u=usedIds();usage();
+      document.getElementById("libTitle").textContent=mode==="pick"?"この欄に入れる写真を選ぶ":"写真ライブラリ";
+      note.textContent=(mode==="pick"?"使う写真をタップすると、この欄に入ります。":"写真をタップすると、いちばん上の空いている診断欄に入ります"+(document.querySelector("#cover .photo")?"（表紙の外観写真は、その欄の「📚 ライブラリ」から選びます）":"")+"。")+"　全"+c.all+"枚（使用済み"+c.used+"・残り"+c.left+"）。使った写真は薄くなり、選べません（欄から外すと、また選べます）。";
+      if(!LIB.length){grid.innerHTML='<div class="lempty">まだ写真がありません。「写真を取り込む」で、iPadの写真からまとめて選んでください。</div>';return}
+      var fr=document.createDocumentFragment();
+      LIB.forEach(function(x,i){
+        var b=document.createElement("button");b.type="button";b.className="lt"+(u[x.id]?" used":"");b.disabled=!!u[x.id];
+        b.innerHTML='<img alt="" src="'+x.th+'"><span class="ln">'+(i+1)+'</span>'+(u[x.id]?'<span class="lu">使用済み</span>':"");
+        b.onclick=function(){choose(x)};fr.appendChild(b);
+      });
+      grid.innerHTML="";grid.appendChild(fr);
+    }
+    function place(slot,x,src){
+      var im=slot.querySelector("img");im.src=src;im.hidden=false;im.setAttribute("data-lib",x.id);slot.classList.add("has");save();
+    }
+    /* 写真本体は使う時に保存領域から1枚だけ読み出す */
+    function choose(x){
+      if(placing||usedIds()[x.id])return;
+      var slot=null;
+      if(mode==="pick"){slot=target&&document.body.contains(target)?target:null}
+      else{var all=doc.querySelectorAll(".photo");for(var i=0;i<all.length;i++){if(!all[i].classList.contains("has")){slot=all[i];break}}
+        if(!slot){alert("空いている診断欄がありません。先に「＋診断箇所を追加」などで欄を増やしてください。");return}}
+      placing=true;
+      idbGet(PK+x.id,function(src){
+        placing=false;
+        if(!src){alert("この写真を読み出せませんでした。もう一度取り込んでください。");return}
+        if(usedIds()[x.id])return;
+        if(mode==="pick"){if(slot&&document.body.contains(slot))place(slot,x,src);close();return}
+        /* 読み出し中に欄が埋まっていたら、次の空き欄へ */
+        if(slot.classList.contains("has")){slot=null;var a=doc.querySelectorAll(".photo");for(var j=0;j<a.length;j++){if(!a[j].classList.contains("has")){slot=a[j];break}}}
+        if(!slot){alert("空いている診断欄がありません。");return}
+        place(slot,x,src);render();badge();
+      });
+    }
+    function open(m,t){mode=m;target=t||null;ov.hidden=false;prog.textContent="";render()}
+    btn.onclick=function(){open("manage")};
+
+    /* --- 取り込み：1300px・画質0.8に縮小（写真欄と同じ）＋一覧用の小さな画像。1枚ずつ別々に保存 --- */
+    function shrink(file,done){
+      var url=URL.createObjectURL(file),im=new Image();
+      im.onload=function(){
+        function mk(max,q){var r=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",q)}
+        var o=null;try{o={src:mk(1300,0.8),th:mk(260,0.7)}}catch(e){}
+        URL.revokeObjectURL(url);done(o);
+      };
+      im.onerror=function(){URL.revokeObjectURL(url);done(null)};
+      im.src=url;
+    }
+    fileIn.addEventListener("change",function(){
+      var files=[].slice.call(fileIn.files||[]).filter(function(f){return /^image\//.test(f.type)||/\.(heic|heif)$/i.test(f.name)});fileIn.value="";
+      if(!files.length)return;
+      importing=true;var i=0,added=0,dup=0,bad=0;
+      (function next(){
+        if(i>=files.length){
+          importing=false;prog.textContent="取り込み完了：新しく"+added+"枚"+(dup?"（同じ写真"+dup+"枚は取り込まず）":"")+(bad?"・保存できなかった"+bad+"枚":"");
+          persist();render();badge();return;
+        }
+        var f=files[i++];prog.textContent="取り込み中… "+i+" / "+files.length;
+        var key=f.name+"|"+f.size+"|"+f.lastModified;
+        if(LIB.some(function(x){return x.k===key})){dup++;setTimeout(next,0);return}
+        shrink(f,function(o){
+          if(!o){bad++;setTimeout(next,0);return}
+          var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+          idbPut(PK+id,o.src,function(ok){
+            if(ok){LIB.push({id:id,k:key,th:o.th,sz:o.src.length});added++;if(added%20===0)persist()}else bad++;
+            setTimeout(next,0);
+          });
+        });
+      })();
+    });
+    /* --- 写真パック（iPadで作ったHTML）から取り込む --- */
+    var packIn=document.getElementById("libPackFile");
+    document.getElementById("libPack").onclick=function(){if(!importing)packIn.click()};
+    function thumbOf(d,cb){
+      var im=new Image();
+      im.onload=function(){try{var r=Math.min(1,260/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*r));c.height=Math.max(1,Math.round(im.height*r));c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",0.7))}catch(e){cb(null)}};
+      im.onerror=function(){cb(null)};im.src=d;
+    }
+    packIn.addEventListener("change",function(){
+      var files=[].slice.call(packIn.files||[]).sort(function(a,b){return a.name.localeCompare(b.name,"ja",{numeric:true})});packIn.value="";
+      if(!files.length)return;
+      importing=true;var fi=0,added=0,dup=0,bad=0,badFiles=0;
+      function finish(){
+        importing=false;
+        prog.textContent="写真パックから取り込みました："+added+"枚"+(dup?"（同じ写真"+dup+"枚は取り込まず）":"")+(bad?"・読めなかった"+bad+"枚":"")+(badFiles?"・写真パックではないファイル"+badFiles+"個":"");
+        persist();render();badge();
+      }
+      function nextFile(){
+        if(fi>=files.length){finish();return}
+        var f=files[fi++];prog.textContent="写真パックを読み込み中… （"+fi+" / "+files.length+"ファイル）";
+        var rd=new FileReader();
+        rd.onload=function(){
+          var m=/<script type="application\/json" id="packData">([\s\S]*?)<\/script>/.exec(String(rd.result)),pk=null;
+          try{pk=JSON.parse(m[1])}catch(e){}
+          if(!pk||!pk.photos||!pk.photos.length){badFiles++;setTimeout(nextFile,0);return}
+          var ps=pk.photos,pi=0;
+          (function nextPhoto(){
+            if(pi>=ps.length){setTimeout(nextFile,0);return}
+            var p=ps[pi++],key="pack|"+(p.n||"")+"|"+(p.t||0)+"|"+String(p.d||"").length;
+            prog.textContent="写真パックを読み込み中… "+fi+"/"+files.length+"ファイル目 "+pi+"/"+ps.length+"枚";
+            if(LIB.some(function(x){return x.k===key})){dup++;setTimeout(nextPhoto,0);return}
+            if(!p.d||String(p.d).indexOf("data:image/")!==0){bad++;setTimeout(nextPhoto,0);return}
+            thumbOf(p.d,function(th){
+              if(!th){bad++;setTimeout(nextPhoto,0);return}
+              var id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+              idbPut(PK+id,p.d,function(ok){
+                if(ok){LIB.push({id:id,k:key,th:th,sz:p.d.length});added++;if(added%20===0)persist()}else bad++;
+                setTimeout(nextPhoto,0);
+              });
+            });
+          })();
+        };
+        rd.onerror=function(){badFiles++;setTimeout(nextFile,0)};
+        rd.readAsText(f);
+      }
+      nextFile();
+    });
+    function drop(list){list.forEach(function(x){idbDel(PK+x.id)})}
+    document.getElementById("libClear").onclick=function(){
+      var u=usedIds(),gone=LIB.filter(function(x){return !u[x.id]});
+      if(!gone.length){alert("未使用の写真はありません。");return}
+      if(!confirm("未使用の写真 "+gone.length+"枚をライブラリから外します（使用済みの写真と、報告書の中の写真は消えません）。よろしいですか？"))return;
+      LIB=LIB.filter(function(x){return u[x.id]});persist(function(){drop(gone)});render();badge();
+    };
+
+    /* --- 各写真欄の「📚 ライブラリ」ボタン --- */
+    var oldCaps=setCaps;
+    setCaps=function(){oldCaps();document.querySelectorAll(".photo").forEach(function(p){
+      if(p.querySelector(".libb"))return;
+      var b=document.createElement("button");b.type="button";b.className="libb no-print";b.textContent="📚 ライブラリ";p.appendChild(b);
+    })};
+    document.addEventListener("click",function(e){
+      var t=e.target;if(!t.closest||!t.matches(".photo .libb"))return;
+      e.preventDefault();e.stopPropagation();open("pick",t.closest(".photo"));
+    },true);
+
+    /* --- 「新しい報告書にする」：使った写真だけライブラリから外し、未使用はそのまま次へ --- */
+    var nov=document.createElement("div");nov.id="newOv";nov.className="no-print";nov.hidden=true;
+    nov.innerHTML='<div class="nbox"><div class="lhead"><b>写真ライブラリの整理</b></div><div class="lnote" id="newMsg"></div><div class="lact"><button type="button" id="newKeep" class="pk">未使用の写真は残す（次の報告書で使えます）</button><button type="button" id="newDrop" class="lsub">未使用の写真も外す</button></div></div>';
+    document.body.appendChild(nov);
+    var prev=window.ftBeforeNew;
+    window.ftBeforeNew=function(go){
+      (prev||function(g){g()})(function(){
+        var u=usedIds(),usedList=LIB.filter(function(x){return u[x.id]}),unused=LIB.length-usedList.length;
+        function fin(dropUnused){
+          var gone=dropUnused?LIB.slice():usedList;
+          LIB=dropUnused?[]:LIB.filter(function(x){return !u[x.id]});
+          persist(function(){drop(gone);go()});
+        }
+        if(!unused){fin(false);return}
+        document.getElementById("newMsg").textContent="未使用の写真が"+unused+"枚あります。次の報告書でも使うなら、残してください。";
+        nov.hidden=false;
+        document.getElementById("newKeep").onclick=function(){nov.hidden=true;fin(false)};
+        document.getElementById("newDrop").onclick=function(){nov.hidden=true;fin(true)};
+      });
+    };
+
+    /* --- 起動時の読み込み（前の形式＝写真本体を一覧に含んでいた保存は、1枚ずつの保存へ移す） --- */
+    idbGet(LK,function(s){
+      var a=[];try{a=JSON.parse(s||"[]")}catch(e){a=[]}
+      var old=a.filter(function(x){return x.src});
+      LIB=a.map(function(x){return {id:x.id,k:x.k,th:x.th,sz:x.sz||(x.src?x.src.length:0)}});badge();
+      if(old.length){var n=0;old.forEach(function(x){idbPut(PK+x.id,x.src,function(){if(++n===old.length)persist()})})}
+    });
+    /* 大きな保存データを後から復元したときも、すぐ「残り◯枚」を合わせる */
+    var oldApply=ibApplySnap;
+    ibApplySnap=function(s){oldApply(s);badge()};
+    setInterval(badge,3000);
+    try{setCaps()}catch(e){}
+  })();
+
+  /* ====== 改行の修正：欄が横並び(flex)レイアウトでも、Enterで新しい行が「下」に増えるようにする ======
+     以前はEnterで<div>ができ、2行目が右隣に並んで欄の高さも増えなかった。今は<br>で改行する。 */
+  (function(){
+    document.addEventListener("beforeinput",function(e){
+      if(e.inputType==="insertParagraph"&&e.target&&e.target.isContentEditable){
+        e.preventDefault();document.execCommand("insertLineBreak");
+      }
+    },true);
+    /* 貼り付けの改行も同じ形に（既存の貼り付け処理より先に処理する） */
+    document.addEventListener("paste",function(e){
+      var t=e.target;if(!t||!t.isContentEditable)return;
+      var s=(e.clipboardData||window.clipboardData).getData("text/plain");
+      if(s.indexOf("\n")<0&&s.indexOf("\r")<0)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      s.replace(/\r\n?/g,"\n").split("\n").forEach(function(ln,i){
+        if(i)document.execCommand("insertLineBreak");
+        if(ln)document.execCommand("insertText",false,ln);
+      });
+    },true);
+    /* 以前の報告書に残っている「<div>で改行した欄」を、<br>の形に直す（開いたときに1回） */
+    function fixLegacyDivs(){
+      var n=0;
+      document.querySelectorAll("[contenteditable]").forEach(function(el){
+        if(el.closest("#libOv,#histOv,#newOv"))return;
+        [].slice.call(el.children).forEach(function(d){
+          if(d.tagName!=="DIV"||d.hasAttribute("contenteditable"))return;
+          var hasPrev=!!d.previousSibling,onlyBr=d.childNodes.length===1&&d.firstChild.nodeName==="BR";
+          var frag=document.createDocumentFragment();
+          if(hasPrev)frag.appendChild(document.createElement("br"));
+          if(!onlyBr)while(d.firstChild)frag.appendChild(d.firstChild);
+          d.replaceWith(frag);n++;
+        });
+      });
+      return n;
+    }
+    window.ftFixLegacyDivs=fixLegacyDivs;
+    var oa=ibApplySnap;
+    ibApplySnap=function(s){oa(s);if(fixLegacyDivs())later()};
+    setTimeout(function(){if(fixLegacyDivs())later()},200);
+  })();
+})();
+</script>
+</body>
+</html>
